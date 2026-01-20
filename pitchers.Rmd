@@ -1,0 +1,137 @@
+# Matthew Lang
+# 11/18/2025
+# Finds and Calculates all Indy Pitching Stats
+
+# Create an excel workbook to track cumulative player statistics in an easy to view way, 
+# utilizing the box scores attached to this email, 
+# remembering that additional box scores will continue to be added throughout the season. 
+
+library(pdftools)
+library(stringr)
+library(Hmisc)
+
+# STEP 1 - Create an array of all Indy pitcher roster and available stats from BATS!
+pitcher_rows <- c("PO-YU CHEN", "WILKIN RAMOS", "JACK LITTLE", "BRANDAN BIDOIS", "RYAN HARBIN", "HUNTER BARCO", "DAURI MORETA", "SEAN SULLIVAN", "RYDER RYAN", "MICHAEL DARRELL-", "BEAU BURROWS", "EDDY YEAN")
+pitcher_columns <- c("IP", "BFP", "H", "BB", "K", "TP", "TS", "STR-PCT", "FPS", "FB-B", " FB-S", "FB-M", "CT-B", "CT-S", "CT-M", "CB-B", "CB-S", "CB-M", "SL-B", "SL-S", "SL-M", "CH-B", "CH-S", "CH-M", "SPL-B", "SPL-S")
+
+# STEP 2 - Create a 12 x 26 2D array of Pitchers and their corresponding stats
+StatsMatrix = matrix(
+  data = 0, # Initialized to 0
+  nrow = length(pitcher_rows),   # Size of pitcher_rows
+  ncol = length(pitcher_columns)    # Number of pitching stats pulled from pdf
+)
+rownames(StatsMatrix) <- pitcher_rows
+colnames(StatsMatrix) <- pitcher_columns
+
+print(StatsMatrix) # Blank version 
+
+# Step 3 - Parse PDF using regex, and add together all stats
+pdf_text <- pdf_text("IND Box Scores.pdf")
+nice_format <- str_squish(pdf_text)
+print(nice_format)
+
+rowcount <- 1
+# For each possible Indy pitcher
+for (i in pitcher_rows) 
+{
+    # print(i)
+    stringt <- paste(i, "([0-9]+.[0-9] [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+% [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+)")
+    # print(stringt)
+    # Search for all 
+    list <- str_extract_all(nice_format, stringt)
+    # print(list)
+    finalarray <- unlist(list)
+    finalarray <- str_extract_all(finalarray, "([0-9]+.[0-9] [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+% [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+)")
+    finalarray <- unlist(finalarray)
+
+    # print(finalarray)
+    # For each parse match found
+    for (j in finalarray) 
+    {
+        # print(i) # This is the pitcher name
+        # print(rowcount) # This is the array index
+        split <- unlist(strsplit(j,split = " "))
+        numbers <- as.numeric(split)
+        # print(numbers)
+        # HERE I NEED TO += each row to the corresponding Matrix
+        colcount <- 1
+        # For each stat, add them together
+        for (n in numbers)
+        {
+          if (colcount == 1) # If it is IP, convert to outs for addition
+          {
+            floorofn <- floor(n)
+            outs <- floorofn * 3
+            decimalofn <- n - floorofn
+            print(decimalofn)
+            if (decimalofn < 0.12 && decimalofn > 0.08) # Need range to account for rounding errors - Should be 0.1
+            {
+              outs <- outs + 1
+            }
+            if (decimalofn < 0.22 && decimalofn > 0.18) # Need range to account for rounding errors - Should be 0.2
+            {
+              outs <- outs + 2
+            }
+            n <- outs 
+          }
+
+          # print(paste("n: ", n))
+          # print(paste("Row Count: ", rowcount))
+          # print(paste("Col Count: ", colcount))
+        
+          # print("Old number: ", StatsMatrix[rowcount, colcount])
+            StatsMatrix[rowcount, colcount] <- StatsMatrix[rowcount, colcount] + n
+            colcount <- colcount + 1
+        }
+    }
+
+    # print(newarray)
+    rowcount <- rowcount + 1
+}
+
+
+# Step 5 - Build STR-PCT column 
+PCTcounter <- 1
+# print(nrow(StatsMatrix))
+while(PCTcounter <= nrow(StatsMatrix))
+{
+  # print("IN LOOP")
+  pitches <- StatsMatrix[PCTcounter, 6]
+  strikes <- StatsMatrix[PCTcounter, 7]
+  StatsMatrix[PCTcounter, 8] <- round((strikes / pitches * 100), 1)
+  PCTcounter <- PCTcounter + 1
+}
+
+print(StatsMatrix) # Filled version 
+
+# Step 6 - Convert outs back to IP
+IPcounter <- 1
+# print(nrow(StatsMatrix))
+while(IPcounter <= nrow(StatsMatrix))
+{
+  # print("IN LOOP")
+  outs <- StatsMatrix[IPcounter, 1]
+  inningspitched <- outs / 3
+  inningscorrectformat <- floor(inningspitched)
+
+  decimal <- inningspitched - floor(inningspitched)
+  if (decimal > .58 && decimal < .72) # Need range to account for rounding errors - Should be .66
+  {
+    inningscorrectformat <- inningscorrectformat + 0.2
+  }
+
+  if (decimal > .27 && decimal < .39) # Need range to account for rounding errors - Should be .33
+  {
+    inningscorrectformat <- inningscorrectformat + 0.1
+  }
+  StatsMatrix[IPcounter, 1] <- inningscorrectformat
+  IPcounter <- IPcounter + 1
+}
+
+# Step 7 - Print into CSV
+
+print(StatsMatrix) # Filled version 
+
+# print(pdf_text)
+# print(nice_format)
+write.csv(StatsMatrix, "IND Pitchers.csv", row.names = TRUE)

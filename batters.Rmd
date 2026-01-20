@@ -1,0 +1,83 @@
+# Matthew Lang
+# 11/18/2025
+# Finds and Calculates all Indy Batting Stats
+
+# Create an excel workbook to track cumulative player statistics in an easy to view way, 
+# utilizing the box scores attached to this email, 
+# remembering that additional box scores will continue to be added throughout the season. 
+
+library(pdftools)
+library(stringr)
+library(Hmisc)
+
+# STEP 1 - Create an array of all Indy batter roster and available stats from BATS!
+batter_rows <- c("JI-HWAN BAE", "LIOVER PEGUERO", "NICK SOLAK", "NELSON VELAZQUEZ", "JASE BOWEN", "BRETT SULLIVAN", "ANTHONY PRATO", "TSUNG-CHE CHENG", "JESUS IF01 CASTI", "ALIKA WILLIAMS", "NICK YORKE", "RAFAEL FLORES", "SAMUEL SIANI", "SHAWN ROSS", "MIKE JARVIS", "CAM DEVANNEY", "MATT FRAIZER")
+batter_columns <- c("AB", "H", "2B", "3B", "HR", "RBI", "BB", "K", "SC", "SF", "SB", "CS")
+
+# STEP 2 - Create a 17 x 12 2D array of Batters and their corresponding stats
+StatsMatrix = matrix(
+  data = 0, # Initialized to 0
+  nrow = length(batter_rows),   # Size of batter_rows
+  ncol = length(batter_columns)    # Number of batting stats pulled from pdf
+)
+rownames(StatsMatrix) <- batter_rows
+colnames(StatsMatrix) <- batter_columns
+
+print(StatsMatrix) # Blank version 
+
+# Step 3 - Parse PDF using regex, and add together all stats
+pdf_text <- pdf_text("IND Box Scores.pdf")
+nice_format <- str_squish(pdf_text)
+# print(nice_format)
+
+rowcount <- 1
+# For each possible Indy batter
+for (i in batter_rows) 
+{
+    # print(i)
+    stringt <- paste(i, "([0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+)")
+    # print(stringt)
+    # Search for all 
+    list <- str_extract_all(nice_format, stringt)
+    # print(list)
+    finalarray <- unlist(list)
+    finalarray <- str_extract_all(finalarray, "([0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+)")
+    finalarray <- unlist(finalarray)
+
+    # print(finalarray)
+    # For each parse match found
+    for (j in finalarray) 
+    {
+        # print(i) # This is the batter name
+        # print(rowcount) # This is the array index
+        split <- unlist(strsplit(j,split = " "))
+        numbers <- as.numeric(split)
+        # print(numbers)
+        # HERE I NEED TO += each row to the corresponding Matrix
+        colcount <- 1
+        # For each stat, add them together
+        for (n in numbers)
+        {
+          # print(paste("n: ", n))
+          # print(paste("Row Count: ", rowcount))
+          # print(paste("Col Count: ", colcount))
+        
+          # print("Old number: ", StatsMatrix[rowcount, colcount])
+            StatsMatrix[rowcount, colcount] <- StatsMatrix[rowcount, colcount] + n
+            colcount <- colcount + 1
+        }
+    }
+
+    # print(newarray)
+    rowcount <- rowcount + 1
+}
+
+
+print(StatsMatrix) # Filled version 
+
+# print(pdf_text)
+# print(nice_format)
+
+# Step 4 - Print into CSV
+
+write.csv(StatsMatrix, "IND Batters.csv", row.names = TRUE)
